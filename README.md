@@ -1,2 +1,2 @@
-# Jordie-Chandra
-Umkm
+# Quotation-App
+Quotation maker
