@@ -21,7 +21,7 @@ table{border-collapse:collapse;width:187mm;table-layout:fixed}th{background:#1E4
 td{border:.5pt solid #000;text-align:center;padding:1mm;word-break:break-word}
 .t{display:grid;grid-template-columns:40mm 1fr}.ft{right:0;bottom:3mm;left:0}.ft i{display:block;position:absolute;left:0;top:3.5mm;width:120mm;height:2pt;background:#1E4F9E}
 .bx{left:114mm;top:178mm;width:74mm;height:43mm;border:1px solid #000;border-radius:5mm;padding:2.5mm 4mm;font-size:10pt}
-@media print{@page{size:A4;margin:0}body{background:#fff}.ui{display:none}#pv{height:auto!important;margin:0}.sheet{transform:none!important}}
+@media print{@page{size:A4;margin:0}body{background:#fff}.ui{display:none}#pv{width:auto!important;height:auto!important;overflow:visible!important;margin:0}.sheet{transform:none!important}}
 </style></head><body>
 <div class="ui"><h1>Quotation PT Tunas Mitra Sukses</h1>
 <div class="card"><label>Nama PT</label><input id="pt" placeholder="Santos Jaya Abadi, PT">
@@ -31,7 +31,7 @@ td{border:.5pt solid #000;text-align:center;padding:1mm;word-break:break-word}
 <div class="card"><b>Item</b><div id="items"></div><button class="sec" id="add">+ Tambah item</button></div>
 <div class="card"><b>Terms</b><label>Kota Incoterm (kosongkan jika tanpa kota)</label><input id="kota"><label>Lead-time</label><input id="lead"><label>Term of Payment</label><input id="pay"><label>Validity</label><input id="val">
 <button class="sec" id="rst">Kembalikan terms ke default</button></div>
-<button id="pdf">Buat PDF</button><p style="font-size:13px;color:#555">iPhone: setelah dialog cetak muncul, cubit (zoom out) pratinjau halaman, lalu Bagikan → Simpan ke Berkas.</p></div>
+<button id="pdf">Buat PDF</button><button id="sv" class="sec" style="display:none">Simpan / Bagikan PDF</button><p id="msg" style="font-size:13px;color:#555"></p></div>
 <div id="pv"><div class="sheet" id="sh"></div></div>
 <script>
 const $=i=>document.getElementById(i),D={lead:"2 – 5 business days after PO received",pay:"30 days after goods & invoice received.",val:"7 Business days from the date of offer."};
@@ -68,6 +68,37 @@ let s={};try{s=JSON.parse(localStorage.getItem("q"))||{}}catch(_){}
 IDS.forEach(i=>{if(s[i])$(i).value=s[i]});if(!$("dt").value)$("dt").value=today();if(!$("lead").value)reset();
 (s.items&&s.items.length?s.items:[{}]).forEach(addItem);
 document.addEventListener("input",go);$("add").onclick=()=>{addItem();go()};$("rst").onclick=()=>{reset();go()};
-$("pdf").onclick=()=>{const d=render();if(!d.pt||!d.no||!d.items.length){alert("Lengkapi Nama PT, No. quotation, dan minimal satu item.");return}document.title=fname(d);setTimeout(()=>print(),100)};
-addEventListener("resize",fit);addEventListener("afterprint",()=>document.title="Quotation");render();
+let FILE=null;
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+async function toCanvas(){const h=document.createElement("div");h.style.cssText="position:fixed;left:-9999px;top:0;width:210mm;height:297mm";const sh=$("sh").cloneNode(true);sh.removeAttribute("id");sh.style.transform="none";h.append(sh);document.body.append(h);
+ await document.fonts.load('11pt "Agrandir Tight"');await Promise.all([...sh.querySelectorAll("img")].map(i=>i.decode().catch(()=>0)));
+ const R=sh.getBoundingClientRect(),k=2000/R.width,c=document.createElement("canvas");c.width=2000;c.height=Math.round(R.height*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+ const X=v=>(v-R.left)*k,Y=v=>(v-R.top)*k;
+ for(const el of sh.querySelectorAll("*")){const cs=getComputedStyle(el),r=el.getBoundingClientRect();
+  if(cs.backgroundColor!=="rgba(0, 0, 0, 0)"){x.fillStyle=cs.backgroundColor;x.fillRect(X(r.left),Y(r.top),r.width*k,r.height*k)}
+  const bw=parseFloat(cs.borderTopWidth);if(bw>0&&cs.borderTopStyle!=="none"){x.lineWidth=bw*k;x.strokeStyle=cs.borderTopColor;const q=bw*k/2,rad=parseFloat(cs.borderTopLeftRadius)*k;
+   if(rad>0){rr(x,X(r.left)+q,Y(r.top)+q,r.width*k-2*q,r.height*k-2*q,rad);x.stroke()}else x.strokeRect(X(r.left)+q,Y(r.top)+q,r.width*k-2*q,r.height*k-2*q)}
+  if(el.tagName==="IMG")x.drawImage(el,X(r.left),Y(r.top),r.width*k,r.height*k)}
+ const tw=document.createTreeWalker(sh,NodeFilter.SHOW_TEXT),rg=document.createRange();let n;
+ while(n=tw.nextNode()){if(!n.data.trim())continue;const cs=getComputedStyle(n.parentElement),L=[];let ln=null;
+  for(let i=0;i<n.data.length;i++){rg.setStart(n,i);rg.setEnd(n,i+1);const r=rg.getClientRects()[0];if(!r||!r.width)continue;
+   if(ln&&Math.abs(r.top-ln.top)<3&&r.left>=ln.right-1){ln.s+=n.data[i];ln.right=r.right}else L.push(ln={s:n.data[i],left:r.left,right:r.right,top:r.top,bottom:r.bottom})}
+  const fs=parseFloat(cs.fontSize)*k;x.font=`${cs.fontStyle==="italic"?"italic ":""}${parseInt(cs.fontWeight)>=600?"bold ":""}${fs}px "Agrandir Tight",Arial,sans-serif`;x.fillStyle=cs.color;
+  for(const l of L){const by=Y(l.bottom)-.25*fs;x.fillText(l.s,X(l.left),by);if(cs.textDecorationLine.includes("underline"))x.fillRect(X(l.left),by+.1*fs,(l.right-l.left)*k,Math.max(1.5,.06*fs))}}
+ h.remove();return c}
+function pdfOf(j,w,h){const E=s=>new TextEncoder().encode(s),P=[],O=[];let n=0;const A=b=>{P.push(b);n+=b.length},ob=(i,a,b)=>{O[i]=n;A(E(i+" 0 obj\n"+a));if(b){A(b);A(E("\nendstream"))}A(E("\nendobj\n"))},cs="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+ A(E("%PDF-1.4\n"));ob(1,"<</Type/Catalog/Pages 2 0 R>>");ob(2,"<</Type/Pages/Kids[3 0 R]/Count 1>>");ob(3,"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>");
+ ob(4,`<</Type/XObject/Subtype/Image/Width ${w}/Height ${h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`,j);ob(5,`<</Length ${cs.length}>>\nstream\n${cs}`,new Uint8Array(0));
+ const xr=n;A(E("xref\n0 6\n0000000000 65535 f \n"+[1,2,3,4,5].map(i=>String(O[i]).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF"));
+ return new Blob(P,{type:"application/pdf"})}
+$("pdf").onclick=async()=>{const d=render();$("sv").style.display="none";FILE=null;
+ if(!d.pt||!d.no||!d.items.length){$("msg").textContent="Lengkapi Nama PT, No. quotation, dan minimal satu item.";return}
+ $("msg").textContent="Menyiapkan PDF…";
+ try{const c=await toCanvas(),j=new Uint8Array(await new Promise(r=>c.toBlob(r,"image/jpeg",.95)).then(b=>b.arrayBuffer()));
+  FILE=new File([pdfOf(j,c.width,c.height)],fname(d)+".pdf",{type:"application/pdf"});$("msg").textContent="PDF siap: "+FILE.name;$("sv").style.display="block"}
+ catch(e){$("msg").textContent="Gagal membuat PDF: "+e.message}};
+$("sv").onclick=async()=>{if(!FILE)return;try{if(navigator.canShare&&navigator.canShare({files:[FILE]})){await navigator.share({files:[FILE]});return}}catch(e){if(e.name==="AbortError")return}
+ const u=URL.createObjectURL(FILE),a=document.createElement("a");a.href=u;a.download=FILE.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),9e3)};
+document.addEventListener("input",()=>{FILE=null;$("sv").style.display="none"});
+addEventListener("resize",fit);render();
 </script></body></html>
